@@ -1,0 +1,409 @@
+** An Interactive Grammar of Graphics
+   Until now, interactions have been programmed directly in general
+   purpose languages, without any real grammar-like abstraction. The
+   benefits of an abstraction are many and include the ability for the
+   server to pass the interactive logic to the client and thus avoid
+   client/server communication. A grammar also affords a framework
+   through which we can systematically construct, describe, evaluate
+   and compare plots. It is a cognitive tool for exploring the space
+   of possible plots, and thus helps us discover the appropriate plot
+   for a given question, without relying on leaps of intuition.
+   
+   Before we extend the base grammar of graphics to interactivity, we
+   first need to consider dynamic graphics, i.e., graphics that change
+   over time. A graphic is dynamic if any of the data underlying the
+   plot changes. The dynamic data might be empirical, in the case of
+   streaming data, or it might be /computational/, such as when we
+   animate the values of a parameter over a range. To support dynamic
+   data, we need two things: a controller that drives the updates and
+   a data model that signals when the data change.
+
+   A dynamic graphic becomes interactive when we allow the user to
+   change the data, i.e., the user becomes the controller. Typically
+   the scope of modification is limited to computational data, i.e.,
+   the parameters, and what we might call /user data/, such as a
+   selection of points. For example, the user might adjust the
+   parameter of a statistic using a slider. Or, the user might modify
+   the selected status of points by drawing an enclosing rectangle in
+   the plot.
+
+   An interactive grammar of graphics extends a conventional grammar
+   with the logic of the controller: it describes how user actions
+   translate into modifications to the data. The interactive grammar
+   relies on the base grammar for mapping the data to graphical
+   primitives, and it reverses that pipeline to implement
+   interactions. We define the =control= component as the inverse of the
+   =geom=. While the =geom= maps data to a rendering, the =control=
+   maps device-level input to the data. Other grammar components, such
+   as the =coord= and the =stat= also need to operate in reverse.
+
+   In the reverse pipeline, the data model plays a role analogous to
+   the renderer in the forward pipeline. The data model becomes the
+   drawing surface for the user. The typical rendering library offers
+   abstractions for drawing shapes and images. Analogously, there
+   should be data models with specific support for e.g. storing
+   rectangular indications. We define these specialized data types
+   under the =data= component. The data model will typically consist
+   of multiple, interdependent =data= components.
+    
+*** Typical Interactions
+    The user interacts with a plot to issue a command that changes
+    some aspect of the plot (the view) or the pipeline (the data
+    model). Typically, the user adjusts the plot axes, or manipulates
+    annotations on the data, such as whether a point is
+    selected. Often, interactions affect multiple plots
+    (linking). These plots need to share the same (root) pipeline.
+    
+    From the user perspective, the most common commands are query,
+    pan/zoom, brush and transform. 
+    
+**** Query
+     Exposes more detail about a row selection. Views are typically
+     filtered based on selection status, so that the selected rows
+     become visible in a plot, table, or tooltip/label.
+
+**** Pan/zoom
+     Pan and zoom correspond to translation and scaling of the
+     (continuous) limits, respectively. Pan/zoom is related to
+     querying in that pan/zoom is based on a regional selection, while
+     querying is based on a row selection.  Interfaces include
+     click/drag pan, wheel zoom, and rubberband zoom (which also
+     pans).
+     
+**** Brush
+     Brushing changes one or more visual properties, typically color,
+     based on a selection. Typically, it changes the color of the
+     selected rows, but it could also, e.g., change the glyph type, or
+     even color the selected region. Linked brushing is the technique
+     of deriving multiple views from the same data model, so that
+     brushing affects every view simultaneously.
+
+**** Transform
+     The pipeline often transforms, filters and/or aggregates data
+     before it reaches the plot. The user can change the parameters of
+     these operations by e.g. dragging a slider or click/dragging in
+     the plot (tours, binning). Reordering the levels of a categorical
+     axis also falls into this category.
+
+*** Taxonomy of interactions
+     Yi et al published of a taxonomy of interactions encountered in
+     the Infovis community. It may be helpful to keep these in mind
+     as we develop an interactive system.
+     
+     We list the taxonomy below, with our own interpretation:
+     * Select :: /Mark something as interesting./ This is a more fundamental
+       interaction than the others, in that something (details, linking, etc) 
+       needs to happen to a selection for it to be useful.
+     * Explore :: /Show me something else./ Due to limits of human cognition
+       and the constraints of visual communication, we often rely on
+       restriction and reduction to communicate information in plots.
+       This might be the restriction of the viewport, the cutoff of a filter,
+       or a parameter of a summary statistic. To explore the data incrementally,
+       iterating over the parameter space,
+       the user needs an easy way to adjust viewports (e.g., via panning), 
+       filters and statistical calculations (e.g., via sliders).
+     * Reconfigure :: /Show me a different arrangement./ This seems to refer
+       to changing plot parameters (order of categorical scales, aesthetic mappings),
+       stopping short of changing the grammatical structure of the plot. Reconfiguration
+       usually happens through a separate control panel.
+     * Encode :: /Show me a different representation./ Probably should be called /re-encode/.
+       Loosely corresponds to swapping components of the plot definition, such as changing
+       the coordinate system. The distinction between /reconfigure/ and /encode/ is not very clear.
+     * Abstract/Elaborate :: /Show me more or less detail./ Includes techniques like semantic zoom
+       and querying. Seems to fall under the /explore/ category.
+     * Filter :: /Show me something conditionally./ Falls under /explore/. Similar to 
+       /Abstract|Elaborate/, except it refers to filtering data elements, instead of
+       the level of displayed information about each element.
+     * Connect :: /Show me related items./ "Item" might refer to data elements, or different
+       visual representations of the same element, i.e., linking can be between data elements
+       or between the same element displayed in different plots. Linking is the visual
+       representation of a join operation. We can render links statically with e.g. lines,
+       but it is most common to communicate links dynamically through coordinated responses
+       to interactions, like brushing.
+
+*** Commands
+    In any GUI, the user issues a command by first specifying any
+    parameters of the command through "stateful" controls like sliders
+    and dropdown menus. The user executes the command by taking some
+    instantaneous action, such as clicking a button or pressing enter
+    in a text entry. Typically, the command parameters are spread
+    across several widgets. Alternatively, we could collect the state
+    into a single object (model) representing the command. This is
+    called the /command/ design pattern and it fits well with MVC.
+
+    Since a plot is a GUI, the same applies to plots. There are
+    commands to select a point, color a point with a brush, reorder a
+    categorical axis, etc. The user first configures the command by,
+    e.g., drawing a rectangle, or dragging an axis label to a
+    different position. Releasing the mouse button invokes the
+    command. Following the command design pattern, each command should
+    have its own data model holding its parameters, and a function
+    that carries out the command.
+
+*** Indication
+    Plot commands are usually parameterized by a set of zero, one or
+    two dimensional shapes that the user defines with a pointing
+    device. We call that geometry the /indication/. To define the
+    indication, the user performs actions with the pointer device. The
+    controller maps the resulting events to changes in the
+    indication. Changes in the indication propagate to the rest of the
+    visualization. The changes might change the selection status of
+    some points, pan/zoom the extents of another plot, etc.
+
+    The indication will typically be defined in terms of data
+    coordinates; however, other coordinate systems are possible. For
+    example, the GGobi identify tool selects the nearest point, as
+    long as the point is within some fixed number of pixels on the
+    device. To reimplement that, we might define the indication in
+    screen coordinates and the selection function would somehow
+    compare the indication to the screen coordinates of the points.
+    
+*** Cursors
+    To guide the user in making an indication, the system renders a
+    guide that we call the /cursor/.
+
+    Many commands are based on a single point, indicated by the
+    pointer position, as reflected by the cursor from the windowing
+    system.  Sometimes additional feedback is helpful, such as drawing
+    a line when selecting a univariate cutoff.  Cursors become more
+    complex when defining 2D regions, such as rectangles or polygons,
+    or an angle, when angular brushing. Some cursors might be a
+    permanent control in a plot, and the user can manipulate them like
+    any other widget. For example, a rectangular brush could be
+    resized by clicking on the corner and dragging.
+    
+    Here are some important axes along which we can categorize
+    different types of cursors:
+    * Control :: Hover (query), or click/drag (brush)
+    * Permanence :: Does the cursor remain after selecting?
+    * Dimensionality :: Zero (point), one (line) or two (rect, lasso, angle)
+
+*** Selection
+    Most user actions boil down to a type of selection. Fundamentally,
+    a selection is implemented by a function that maps the indication
+    to the selection variable, which is typically boolean (selected or
+    not) but could also be continuous (weighted selection).
+
+    There may be multiple selections in a plot. Use cases include
+    transient vs. persistent selection, and a separate selection for
+    each color (like the GGobi brush), although this might be best
+    represented as a categorical selection. Selections may be merged with
+    logical operators, i.e., and/or/not/xor. If the selections
+    are disjoint, a factor can be generated from selection membership,
+    using NA for unselected rows.
+  
+    The function that maps the indication to the selection variable
+    has at least two important aspects:
+    * Codomain :: Boolean, factor, or continuous (proximity)?
+    * Cardinality :: Select one or multiple?
+    
+    We can also parameterize how the function is applied:
+    * Target :: Data points or regions?
+    * Persistency :: Do selections remain even after cursor has moved?
+
+    We consider downstream effects of selection to be outside the scope
+    of this definition. Those effects include mapping the selection
+    status to a color, filtering based on selection, and selection
+    propagation (e.g., when selecting a point leads to the selection
+    of all "similar" points).
+
+*** The GGobi-style Graphics Pipeline
+    The design of the pipeline developed for GGobi is still very much
+    appropriate for interactive web applications. The pipeline
+    consists of a series of chained tabular data models (also seen in
+    plumbr).
+
+    There are really only a few types of pipeline stages. There may be
+    multiple instances of each type of stage, and the stages can be
+    arranged in any order (after the root). These types include:
+    * Data source (root)
+    * Filter rows
+    * Transform columns
+    * Pivot between long and wide formats
+    * Aggregation
+    * Joins between datasets
+    * Splits (just coordinated list of filters)
+    
+    The data is at the root of the pipeline. It hides the actual
+    storage of the data.
+    
+    The filter stage removes rows based on the value of some variables
+    or other input. Multiple filter stages connected to the same
+    parent stage allow splitting of data.
+
+    The transform stage produces a new variable from some other
+    variables or other input. The new variable might replace an
+    existing variable or be added to the dataset.
+
+    The merge stage joins together two datasets. This could be a
+    simple contatenation or a more complex join, usually according to
+    the common variables. It might also add a variable describing the
+    original source of each row.
+
+    Its worth noting that GGobi also contained stages like planar and
+    screen. We now view these as part of the rendering process. The
+    planar stage roughly corresponds to the "geom" (with the tour
+    functionality becoming a transformation) and the screen stage is
+    part of the drawing layer.
+
+*** Interactions as the root of the (reverse) pipeline
+    GGobi also introduced the concept of the reverse pipeline, and
+    this is fundamental to handling interactions. The interactive
+    grammar modifies the data at the leaves (the plots), and the
+    reverse pipeline maps those changes back to the root dataset. In
+    the reverse pipeline, the interaction is the root and the leaves
+    are the datasets.
+
+    The critical point here is that the interaction is /part of/ the
+    pipeline. It is a special root stage of the reverse pipeline.  In
+    the same way that the geom calls a widget rendering API, the
+    interaction registers event listeners with a widget. It can really
+    be any control but if we limit ourselves to the plot itself, the
+    widgets are layers in a scene graph. In most scene graphs, a layer
+    can be both the output and the input in shiny terminology. That
+    does not mean that a layer must always do both. For simplicity in
+    these discussions, we will keep drawing and listening separated
+    between layers.
+    
+    Besides modifying the data, the interactions can also modify the
+    properties of the pipeline stages.
+    
+    So there are some obvious general types of interactions:
+    * Data assignment
+    * Property assignment (pipeline, widget, etc)
+
+    Geoms and interactions both sit at the end of the pipeline and
+    both interface with the layers. Often, the distinction is blurred,
+    such as how a brush listens to the mouse and draws the selection
+    cursor. We might use a general term for these objects: plidgets
+    (for plot widgets).
+
+** R API for Interactive Graphics
+   An R API for interactive graphics should look and feel much like an
+   R API for /static/ graphics. The ggplot2 API would be a good
+   starting point, and perhaps we could even express this as an
+   extension of ggplot2.
+
+   Interactive plots differ from static plots because they:
+   * Respond to user input, i.e., there is a controller,
+   * Model the data as a dynamic and mutable "surface".
+     
+   Interactive /displays/ combine multiple plots and must share
+   mutable state across plots.
+
+   We represent each type of hardware/device event as a =control=
+   object. Responding to user input (commands) suggests an imperative
+   style of programming, which would complement the declarative style
+   popularized by ggplot2. We allow the user to implement input
+   handling logic by passing an R function to the control object.
+
+   Data modeling becomes more complex in the interactive case.  The
+   ggplot2 package eagerly coerces data to a data.frame through the
+   =fortify= generic and treats it as static. Interactive graphics
+   often defer to user input and might only show a portion of the data
+   at once. This means data access should be lazy and the data are
+   dynamic. The data might also be modified in response to user input,
+   so updates will need to propagate.
+   
+   Traditionally, as in GGobi, interactive graphics and GUIs were
+   implemented using mutable data structures that proxied each other.
+   With the advent of Shiny, we may want to consider a functional
+   approach, where functions take the input data as an argument
+   and return the result of the operation. Each part of the MVC pattern
+   (the model, view and controller) could be functions. The command
+   pattern could chain together functional modules to form pipelines.
+
+*** Sketch of selection in a scatterplot using mutable data structures
+    Consider the typical scatterplot with a brush that colors the
+    selected points.
+
+**** Static plot
+    First, we need a scatterplot. With ggplot2, we would do:
+    #+begin_src R
+    ggplot(mtcars) + geom_point(aes(x = mpg, y = hp))
+    #+end_src
+    Note that the plot is given a data.frame directly, so it has its
+    own copy of the data. This also works in the interactive case, as
+    long as we are not sharing the data.
+
+    If we wanted to share the data, then we would explicitly create a
+    data model:
+    #+begin_src R
+    m <- data_model(mtcars)
+    p1 <- ggplot(m) + geom_point(aes(x = mpg, y = hp))
+    p2 <- ggplot(m) + geom_point(aes(x = mpg, y = wt))
+    #+end_src
+    The model object is a pipeline of operations, starting from the
+    data. It looks like an R data.frame, but it is mutable and
+    supports chaining. Hopefully can use mutaframe for that. When
+    compiling, we do need some way to tell whether two model
+    references are the same. Hopefully md5 hashing works.
+
+**** Transient brushing
+     But now we need a way to accept user input. When the user clicks
+     the mouse, we initialize a new selection and as the user drags the
+     mouse, we update the selection, until the mouse button is
+     released. First, we need a rectangular indication model,
+     create a layer to render it, and finally add input handlers
+     to update it.
+     #+begin_src R
+       r <- data_rect()
+       brush <- geom_rect(data=r) +
+           control_press(r$reset) +
+           control_drag(r$end)
+     #+end_src
+    
+     When we create the plot, we configure it to map the selected
+     status to the color of the points, and add the brush control:
+     #+begin_src R
+       p1 <- ggplot(m + stat_overlap(r)) +
+           geom_point(aes(x = mpg, y = hp, color = ..overlapped..)) +
+           brush
+     #+end_src
+     The =stat_overlap= object asks the =data_rect= which elements it
+     overlaps and generates a logical vector that is =TRUE=
+     for the overlapping elements. Note that =stat= objects in ggplot2
+     imply a new layer. That would not be desirable here.
+
+     * Problem :: How to control which coordinates are passed to the
+                  controls, including device, raw, etc?
+                  
+     Note that =model_rect()= just creates a model with something like:
+     #+begin_src R
+     model(x0=integer(), x1=integer(), y0=integer(), y1=integer())
+     #+end_src
+     and then adds methods for stateful drawing of rectangles. It
+     should probably also provide hit testing.
+
+     As brush is commonly used, we could wrap up much of this into a tool:
+     #+begin_src R
+       brush <- tool_transient_brush()
+     #+end_src
+
+*** Comparison to Vega-Lite
+**** Selection
+In Vega-Lite, user events modify an underlying data model called the /backing points/. A /predicate/ selects points based on the state of the backing points. The structure of the backing points is based on the /type/ of the selection. Thus, like our proposal, selection is based on the MVC pattern. The difference is that our proposal views the indication (or backing points) as just another dataset and defines selection within the general data pipeline framework, the same used for generating the plot. Note that Vega-Lite is able to extract a dataset of the selected points, but that is not the same as the indication.
+
+A more minor difference is that when the user interacts directly with a graphical element (like a point), Vega-Lite apparently stores the corresponding datum in the backing points, instead of the exact point corresponding to the cursor. We might defer that mapping to the predicate, but there should be an easy way to identify data points that overlap the indicated point on the screen (optionally allowing for some separation).
+
+Vega-Lite has an interesting DSL for specifying event filters. Ideally, we could just use R for that. It would also help to have convenience events like "drag" (Qt does this).
+
+Vega-Lite introduces the notion of a selection /transform/ that modifies the grammatical specification of a selection mode in complex ways. It seems that the authors introduced these transforms in order to facilitate the implementation of common selection modes. Ideally, users could just define the specify selection modes directly, without resorting to transforms. However, it is not clear how feasible that is without some prototyping.
+
+Vega-Lite maps the selection to visual encodings using a series of rules, applying the first that matches a datum. We instead approach mapping from the data pipeline perspective, where complex logic might generate a new categorical variable, which is mapped via a simple scale.
+
+*** Aligning grammars of data processing and graphics
+
+Grammars of data processing align well with grammars of graphics.
+
+| Data processing stage | Graphics stage                        |
+|---------------------------------------------------------------|
+| Projection            | Statistics, aesthetic mappings        |
+| Restriction           | Selection (of points, viewports, etc) |
+| Grouping              | Faceting                              |
+| Reduction             | Statistics (semantic zoom)            |
+| Join                  | Linking                               |
+| Sorting               |                                       |
+| Pivoting              |                                       |
+
+We could implement plotting as a direct rendering of the output of a data processing pipeline, expressed using data processing verbs. If we think of a geom as rendering from a table with columns corresponding to its aesthetics, then an aesthetic mapping is just a projection. A selection is a type of restriction, including viewport selection in the static case. Grouping has an obvious mapping to faceting, although it is not clear whether that covers many-to-many groupings, where an element can belong to multiple groups. 
