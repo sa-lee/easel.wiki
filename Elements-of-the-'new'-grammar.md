@@ -87,3 +87,31 @@ mtcars %>% visualise(x = wt) %>% summarise_bins() %>% draw_rects()
 All of these functions use `dplyr` in the backend, so could in theory be pushed back to a database.
 
 # Interactive grammar elements
+
+## Pin and Put
+
+As mentioned above pin makes a data.frame mutable (a mutibble) by placing it inside of an environment, so when any of the above functions are called they act only on the data frame enclosed inside the environment (the data frame itself does not change). Put lets you write directly to the data frame inside the environment and those changes persist. I'm still not completely sold on mutability as a requirement but it does seem make sense when it comes event handling. 
+
+## Control
+
+The control verb specifies an event, like a click, to be observed on the plot tibble and how the callback to the plot tibble is defined. These functions take the plot tibble as input and a function which has two arguments a .data argument and .emitted. 
+
+An alternative would be define these functions by noting that they should only return the emitted (reactive) data, with a handler that projects the emitted data from pixel space back into data space.
+More thoughts on this see issue #2
+
+For example, a brushed scatter plot, that highlights:
+
+```
+# define a scatter
+p <- pin(mtcars) %>% visualise(x = mpg, y = wt) %>% draw_points()
+# a brush is initialized with respect to the data
+# this is so we know how to go from px space to data space
+# in this case we project the emitted data onto mtcars as a rectangle
+# this results in a 'reactive' plot tibble from the result of brushing
+# where the callback function has defined a new data set with xmin, xmax, ymin, ymax columns
+brush <- p %>% control_drag(callback = project_px_to_rect) %>% draw_rect()
+# to make the brush highlight we can mutate p by the brush
+p %>% mutate_opt(opt_colour = if_else(inside(aes_x, aes_y, brush), "red", "black"))  
+```
+
+# Technical details
