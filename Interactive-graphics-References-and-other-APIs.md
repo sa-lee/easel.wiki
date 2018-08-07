@@ -5,18 +5,6 @@ interactive visualization as anything more than a mere communication
 tool used to disseminate results at the end of an investigation to
 stakeholders and the general public.
 
-
-## What's needed?
-
-## Design Patterns
-
-## Reactive programming
-
-## Choices for integrating interactivity into EDA
-
-## Towards a grammar
-
-
 # Appendix 
 
 Batch, A. & Elmqvist, N. The Interactive Visualization Gap in Initial Exploratory Data Analysis. IEEE Trans. Vis. Comput. Graph. 24, 278–287 (2018).
