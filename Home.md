@@ -1,12 +1,15 @@
 Visualisation notes and ideas
 
-# Interactive graphics
 - Michael's API ideas for a grammar of interactive graphics [link](https://github.com/sa-lee/easel/wiki/Interactive-Grammar)
 
-- Some updates
+- A more tidy API built off [Michael's ideas](https://github.com/sa-lee/easel/wiki/Elements-of-the-'new'-grammar) 
 
-# Modernising the grammar
-- a dplyr like API for the grammar of graphics [link](https://github.com/sa-lee/easel/wiki/Revisiting-the-grammar-of-graphics)
+- Ideas around representing a plot as a tabular data structure [link](https://github.com/sa-lee/easel/wiki/Revisiting-the-grammar-of-graphics)
+
 - genomic semantics for graphics/some ideas on scaleability [link](https://github.com/sa-lee/easel/wiki/Biological-Data-Visualisation)
+
+- [references and other stuff](https://github.com/sa-lee/easel/wiki/Interactive-graphics-References-and-other-APIs)  
+
+
 
 
