@@ -148,15 +148,9 @@
     controller maps the resulting events to changes in the
     indication. Changes in the indication propagate to the rest of the
     visualization. The changes might change the selection status of
-    some points, pan/zoom the extents of another plot, etc.
-
-    The indication will typically be defined in terms of data
-    coordinates; however, other coordinate systems are possible. For
-    example, the GGobi identify tool selects the nearest point, as
-    long as the point is within some fixed number of pixels on the
-    device. To reimplement that, we might define the indication in
-    screen coordinates and the selection function would somehow
-    compare the indication to the screen coordinates of the points.
+    some points, pan/zoom the extents of another plot, etc. The
+    indication is directly defined in screen coordinates (pixels), but
+    has a mapping to data coordinates.
     
 *** Cursors
     To guide the user in making an indication, the system renders a
@@ -182,15 +176,12 @@
     Most user actions boil down to a type of selection. Fundamentally,
     a selection is implemented by a function that maps the indication
     to the selection variable, which is typically boolean (selected or
-    not) but could also be continuous (weighted selection).
+    not) but could also be categorical (GGobi brush) and 
+    continuous (weighted selection).
 
-    There may be multiple selections in a plot. Use cases include
-    transient vs. persistent selection, and a separate selection for
-    each color (like the GGobi brush), although this might be best
-    represented as a categorical selection. Selections may be merged with
-    logical operators, i.e., and/or/not/xor. If the selections
-    are disjoint, a factor can be generated from selection membership,
-    using NA for unselected rows.
+    There may be multiple selections in a plot, for example for transient
+    vs. persistent selection. Selections may be merged with
+    logical operators, i.e., and/or/not/xor.
   
     The function that maps the indication to the selection variable
     has at least two important aspects:
@@ -236,11 +227,11 @@
     existing variable or be added to the dataset.
 
     The merge stage joins together two datasets. This could be a
-    simple contatenation or a more complex join, usually according to
+    simple concatenation or a more complex join, usually according to
     the common variables. It might also add a variable describing the
     original source of each row.
 
-    Its worth noting that GGobi also contained stages like planar and
+    It's worth noting that GGobi also contained stages like planar and
     screen. We now view these as part of the rendering process. The
     planar stage roughly corresponds to the "geom" (with the tour
     functionality becoming a transformation) and the screen stage is
